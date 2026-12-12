@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { IonPage, IonContent, IonRefresher, IonRefresherContent } from '@ionic/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { RefresherEventDetail } from '@ionic/react';
-import { AlertTriangle, Boxes, ChevronDown, RefreshCw, Search, TrendingUp, Truck, Weight } from 'lucide-react';
+import { AlertTriangle, Boxes, ChevronDown, RefreshCw, Search, Trash2, TrendingUp, Truck, Weight } from 'lucide-react';
 import { accountingService } from '../services/accounting.service';
 import { apiErrorMessage, invoicesService } from '../services/invoices.service';
+import { productsService, type StockCountSummary } from '../services/products.service';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import { KV, Mini, ReportHeader, StatCard } from '../components/reports/ReportUI';
@@ -58,6 +59,7 @@ export const InventoryPage: React.FC = () => {
     return fromUrl ? [fromUrl] : loadInvFilter().companies;
   });
   const [categoryFilter, setCategoryFilter] = useState<string>(() => loadInvFilter().category);
+  const [lastStocktake, setLastStocktake] = useState<StockCountSummary | null>(null);
 
   useEffect(() => {
     const fromUrl = params.get('company');
@@ -80,6 +82,13 @@ export const InventoryPage: React.FC = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    productsService
+      .listStockCounts(1)
+      .then((rows) => setLastStocktake(rows[0] || null))
+      .catch(() => undefined);
+  }, [data]);
 
   const handleRefresh = async (e: CustomEvent<RefresherEventDetail>) => {
     await load();
@@ -351,6 +360,16 @@ export const InventoryPage: React.FC = () => {
             />
           </div>
 
+          {lastStocktake && lastStocktake.changed > 0 && (
+            <div className="bg-teal-50 border border-teal-200 rounded-2xl p-3 text-[11px] text-teal-900 leading-6">
+              <b>آخرین انبارگردانی</b> ({formatJalali(lastStocktake.createdAt)}) —{' '}
+              <span className="font-mono">{num(lastStocktake.changed)}</span> کالا مغایرت داشت.
+              <button type="button" onClick={() => navigate('/stocktake')} className="block mt-2 w-full py-2 rounded-xl bg-teal-700 text-white text-[11px] font-bold">
+                دیدن جزئیات مغایرت‌ها
+              </button>
+            </div>
+          )}
+
           {allTime && companyFilter.length === 0 && t && t.differenceKg !== null && Math.abs(t.differenceKg) >= 0.05 && (
             <div className="flex gap-2.5 bg-amber-50 border border-amber-200 rounded-2xl p-3 text-[11px] text-amber-800 leading-6">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-1" />
@@ -428,6 +447,17 @@ export const InventoryPage: React.FC = () => {
                 item={i}
                 open={openId === i.productId}
                 onToggle={() => setOpenId(openId === i.productId ? null : i.productId)}
+                canDelete={isAdmin && i.exists}
+                onDelete={async () => {
+                  if (!window.confirm(`کالای «${i.name}» از اپ حذف شود؟ (فاکتورهای قبلی می‌مانند)`)) return;
+                  try {
+                    await productsService.deleteProduct(i.productId);
+                    showNotification({ title: 'حذف شد', message: 'کالا از لیست انبار برداشته شد.', type: 'success' });
+                    await load();
+                  } catch {
+                    showNotification({ title: 'حذف نشد', message: 'این کالا هنوز در فاکتورها است یا خطایی رخ داد.', type: 'error' });
+                  }
+                }}
               />
             ))}
             {data && items.length === 0 && (
@@ -442,7 +472,13 @@ export const InventoryPage: React.FC = () => {
   );
 };
 
-const ProductRow: React.FC<{ item: InventoryItem; open: boolean; onToggle: () => void }> = ({ item: i, open, onToggle }) => {
+const ProductRow: React.FC<{
+  item: InventoryItem;
+  open: boolean;
+  onToggle: () => void;
+  canDelete?: boolean;
+  onDelete?: () => void;
+}> = ({ item: i, open, onToggle, canDelete, onDelete }) => {
   const soldShare = i.purchasedKg ? Math.min(100, (i.soldKg / i.purchasedKg) * 100) : 0;
   const expected = i.expectedUnits ?? 0;
   const mismatch = i.exists && (i.purchasedKg > 0 || i.soldKg > 0) && Math.abs(i.stockUnits - expected) >= 0.05;
@@ -521,6 +557,16 @@ const ProductRow: React.FC<{ item: InventoryItem; open: boolean; onToggle: () =>
               طبق جمع خرید منهای فروش از آریو باید <b className="font-mono">{num(expected, 2)} {i.unit || 'واحد'}</b> مانده باشد ولی موجودی ثبت‌شده{' '}
               <b className="font-mono">{num(i.stockUnits, 2)} {i.unit || 'واحد'}</b> است.
             </div>
+          )}
+          {canDelete && onDelete && (
+            <button
+              type="button"
+              onClick={() => void onDelete()}
+              className="w-full py-2.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-[11px] font-bold flex items-center justify-center gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              حذف کالا از انبار (غیرفعال در اپ)
+            </button>
           )}
           <div className="text-[11px] font-bold text-slate-600 pt-1">بارهای باقی‌مانده در انبار (قدیمی‌ترین اول فروخته می‌شود)</div>
           {i.openLots.length === 0 ? (

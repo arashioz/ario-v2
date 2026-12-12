@@ -142,8 +142,9 @@ const ProductCard = React.memo(function ProductCard({
   if (view.layout === "list") {
     return (
       <button
-        onClick={() => onPick(p)}
-        className={`${frame} w-full rounded-xl px-2.5 py-2 flex items-center gap-2`}
+        onClick={() => !out && onPick(p)}
+        disabled={out}
+        className={`${frame} w-full rounded-xl px-2.5 py-2 flex items-center gap-2 disabled:pointer-events-none`}
       >
         {view.showImages && <Thumb p={p} className={z.img} />}
         <div className="min-w-0 flex-1">
@@ -162,8 +163,9 @@ const ProductCard = React.memo(function ProductCard({
   if (view.layout === "tiles") {
     return (
       <button
-        onClick={() => onPick(p)}
-        className={`${frame} rounded-xl p-1.5 flex flex-col gap-0.5`}
+        onClick={() => !out && onPick(p)}
+        disabled={out}
+        className={`${frame} rounded-xl p-1.5 flex flex-col gap-0.5 disabled:pointer-events-none`}
       >
         {view.showImages && <Thumb p={p} className="w-full h-14" />}
         <div className={`${z.name} text-slate-800 line-clamp-2`}>{p.name}</div>
@@ -177,8 +179,9 @@ const ProductCard = React.memo(function ProductCard({
 
   return (
     <button
-      onClick={() => onPick(p)}
-      className={`${frame} rounded-2xl p-2 flex gap-2`}
+      onClick={() => !out && onPick(p)}
+      disabled={out}
+      className={`${frame} rounded-2xl p-2 flex gap-2 disabled:pointer-events-none`}
     >
       {view.showImages && <Thumb p={p} className={z.img} />}
       <div className="min-w-0 flex-1">

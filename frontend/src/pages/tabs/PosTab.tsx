@@ -62,9 +62,21 @@ export const PosTab: React.FC = () => {
   const productVersion = useRef(0);
   const pendingRequest = useRef<Promise<void> | null>(null);
 
-  const pickProduct = useCallback((product: Product) => {
-    if (hasInvoiceType) setEditing(product);
-  }, [hasInvoiceType]);
+  const pickProduct = useCallback(
+    (product: Product) => {
+      if (!hasInvoiceType) return;
+      if (!fromFactory && product.stock <= 0) {
+        showNotification({
+          title: 'ناموجود',
+          message: `«${product.name}» در انبار نیست و نمی‌توان روی فاکتور آورد.`,
+          type: 'warning',
+        });
+        return;
+      }
+      setEditing(product);
+    },
+    [hasInvoiceType, fromFactory, showNotification],
+  );
   // The required first step always stays above the configurable product sections.
   const productLayout = useMemo(() => settings.posSections.filter((section) => section.id !== 'tiers'), [settings.posSections]);
 
@@ -157,6 +169,18 @@ export const PosTab: React.FC = () => {
 
   const upsert = (line: CartLine) => {
     if (!hasInvoiceType) return;
+    if (!fromFactory) {
+      const reserved = lines.filter((l) => l.product._id === line.product._id && l !== editingLine).reduce((s, l) => s + l.quantity, 0);
+      const available = Math.max(0, line.product.stock - reserved);
+      if (line.quantity > available + 1e-9) {
+        showNotification({
+          title: 'موجودی کافی نیست',
+          message: `حداکثر ${num(available, 3)} ${line.product.unit} از «${line.product.name}» مانده.`,
+          type: 'warning',
+        });
+        return;
+      }
+    }
     setLines((prev) => {
       const i = prev.findIndex((l) => l.product._id === line.product._id);
       if (i < 0) return [...prev, line];
@@ -175,6 +199,13 @@ export const PosTab: React.FC = () => {
   const step = (l: CartLine, delta: number) => {
     const q = r3(l.quantity + delta);
     if (q <= 0) return remove(l.product._id);
+    if (!fromFactory && delta > 0) {
+      const reserved = lines.filter((x) => x.product._id === l.product._id).reduce((s, x) => s + x.quantity, 0);
+      if (reserved + delta > l.product.stock + 1e-9) {
+        showNotification({ title: 'ناموجود', message: 'بیشتر از موجودی انبار نمی‌شود.', type: 'warning' });
+        return;
+      }
+    }
     upsert({ ...l, quantity: q });
   };
 

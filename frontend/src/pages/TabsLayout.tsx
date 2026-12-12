@@ -22,6 +22,7 @@ const ExpensesPage = lazy(() => import('./ExpensesPage').then((m) => ({ default:
 const FollowUpsPage = lazy(() => import('./FollowUpsPage').then((m) => ({ default: m.FollowUpsPage })));
 const InventoryPage = lazy(() => import('./InventoryPage').then((m) => ({ default: m.InventoryPage })));
 const StocktakePage = lazy(() => import('./StocktakePage').then((m) => ({ default: m.StocktakePage })));
+const BulkPricePage = lazy(() => import('./BulkPricePage').then((m) => ({ default: m.BulkPricePage })));
 const ProfitPage = lazy(() => import('./ProfitPage').then((m) => ({ default: m.ProfitPage })));
 const SalesModulePage = lazy(() => import('./SalesModulePage').then((m) => ({ default: m.SalesModulePage })));
 const SalesProductPage = lazy(() => import('./SalesProductPage').then((m) => ({ default: m.SalesProductPage })));
@@ -129,6 +130,7 @@ export const TabsLayout: React.FC = () => {
           <Route path="/tabs/more" element={loadPage(<MoreTab />)} />
           <Route path="/products" element={loadPage(<ProductsPage />)} />
           <Route path="/prices" element={loadPage(<CompanyPricesPage />)} />
+          <Route path="/bulk-prices" element={loadPage(<BulkPricePage />)} />
           <Route path="/buy-prices" element={loadPage(<BuyPricesPage />)} />
           <Route path="/catalog-manage" element={loadPage(<CatalogManagePage />)} />
           <Route path="/factory-prices" element={loadPage(<FactoryPricesPage />)} />

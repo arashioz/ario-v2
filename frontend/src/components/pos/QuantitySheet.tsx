@@ -158,7 +158,7 @@ export const QuantitySheet: React.FC<Props> = ({ product, saleType, existing, on
           )}
           <button
             onClick={confirm}
-            disabled={quantity <= 0}
+            disabled={quantity <= 0 || overStock || (!ignoreStock && available <= 0)}
             className="flex-1 py-2.5 rounded-2xl bg-sky-600 text-white text-sm font-bold disabled:opacity-40 active:scale-[0.98] transition"
           >
             {existing ? 'به‌روزرسانی سبد' : 'افزودن به سبد'} · {formatToman(total)}

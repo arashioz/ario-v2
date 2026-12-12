@@ -124,6 +124,29 @@ export class InvoicesService implements OnApplicationBootstrap {
     }
   }
 
+  /** Shop sales cannot take stock below zero; factory and purchases are handled elsewhere. */
+  private async assertShopStockAvailable(items: { productId: string; productName?: string; quantity: number }[]) {
+    const need = new Map<string, number>();
+    for (const it of items || []) {
+      const id = String(it.productId || '');
+      if (!Types.ObjectId.isValid(id)) continue;
+      need.set(id, (need.get(id) || 0) + (Number(it.quantity) || 0));
+    }
+    for (const [id, qty] of need) {
+      if (qty <= 0) continue;
+      const product = await this.productModel.findById(id).select('name stock isActive').lean().exec();
+      if (!product || product.isActive === false) {
+        throw new NotFoundException(`کالای «${items.find((i) => String(i.productId) === id)?.productName || 'نامشخص'}» در اپ موجود نیست.`);
+      }
+      const left = Number(product.stock) || 0;
+      if (left + 1e-9 < qty) {
+        throw new BadRequestException(
+          `موجودی «${product.name}» کافی نیست. باقی‌مانده: ${left.toLocaleString('fa-IR')} — درخواست: ${qty.toLocaleString('fa-IR')}`,
+        );
+      }
+    }
+  }
+
   /**
    * A purchase line typed by hand arrives with a temporary id ("custom-…"), which is not an ObjectId.
    * Create the product once (or reuse a same-named one) so the line gets a real product and stock.
@@ -184,8 +207,8 @@ export class InvoicesService implements OnApplicationBootstrap {
         product.supplierName = canonicalSupplier(supplierName);
         await product.save();
       }
-      if (!product) {
-        if (isSale) throw new NotFoundException(`کالای «${item.productName}» یافت نشد.`);
+      if (!product || !product.isActive) {
+        if (isSale) throw new NotFoundException(`کالای «${item.productName || 'نامشخص'}» در اپ موجود نیست.`);
         const weight = item.weightKg || item.secondaryQuantity || 0;
         totalWeightKg += weight;
         prepared.push({ ...item, weightKg: Math.round(weight * 10) / 10, received: item.received !== false });
@@ -876,6 +899,7 @@ export class InvoicesService implements OnApplicationBootstrap {
     }
 
     if (isSale && !fromFactory) {
+      await this.assertShopStockAvailable(items);
       await this.shiftStock(items, -1);
     } else if (!isSale) {
       // Every received purchase adds stock, whichever company it came from.
@@ -974,8 +998,10 @@ export class InvoicesService implements OnApplicationBootstrap {
       else if (wasShopPurchase) await this.shiftStock(invoice.items as any, 1, true);
       throw err;
     }
-    if (willShopSale) await this.shiftStock(prepared.items, -1);
-    else if (willShopPurchase) await this.shiftStock(prepared.items, 1, true);
+    if (willShopSale) {
+      await this.assertShopStockAvailable(prepared.items);
+      await this.shiftStock(prepared.items, -1);
+    } else if (willShopPurchase) await this.shiftStock(prepared.items, 1, true);
     if (willFactory && isSale) {
       for (const it of prepared.items) it.factoryCostConfirmed = true;
       await this.fillFactorySalePrices(prepared.items, dto);

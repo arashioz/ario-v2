@@ -61,7 +61,7 @@ export interface BulkPricePreview {
 }
 
 /** Prices the shop actually sells at (tiers), not the unused base field alone. */
-function quoteBulkPrices(prod: Product, dto: BulkPriceUpdateDto) {
+export function quoteBulkPrices(prod: Product, dto: BulkPriceUpdateDto) {
   const before = shownPrice(prod.priceRetail, prod.sellPrice);
   const beforeSupermarket = shownPrice(prod.priceSupermarket, before);
   const beforeWholesale = shownPrice(prod.priceWholesale, before);

@@ -21,6 +21,9 @@ import {
   Factory,
   Smartphone,
   ShieldCheck,
+  Tag,
+  Percent,
+  ClipboardList,
 } from 'lucide-react';
 import { ReportHeader } from '../components/reports/ReportUI';
 import { PermissionStatus } from '../components/device/PermissionStatus';
@@ -376,19 +379,7 @@ export const SettingsPage: React.FC = () => {
       />
       <IonContent fullscreen className="bg-slate-50">
         <div className="p-3 space-y-4 max-w-md mx-auto pb-8">
-          {isAdmin && (
-            <>
-              <Link to="/inventory" className="block rounded-2xl bg-white border border-slate-200 px-4 py-3 text-sm font-bold text-slate-800">
-                ماژول انبار
-                <span className="block text-[11px] font-normal text-slate-500 mt-1">موجودی کالا، وزن و ارزش — همان انبار اصلی</span>
-              </Link>
-              <Link to="/buy-prices" className="block rounded-2xl bg-white border border-slate-200 px-4 py-3 text-sm font-bold text-slate-800">
-                بازه قیمت خرید
-                <span className="block text-[11px] font-normal text-slate-500 mt-1">قیمت تمام‌شده هر کالا تا تاریخی که فاکتور خرید عوضش کرده. سود فاکتور قدیمی با همین بازه حساب می‌شود.</span>
-              </Link>
-              <HomeWarehouseSettings />
-            </>
-          )}
+          {isAdmin && <HomeWarehouseSettings />}
           {isAdmin && <CustomerPlanSettings />}
           {isAdmin && <SalesTargetSettings />}
           {isAdmin && <WatchSettingsForm />}
@@ -719,8 +710,41 @@ export const SettingsPage: React.FC = () => {
             </Row>
           </Group>}
 
-          {adminPart && <Group title="فروشگاه">
-            <Row id="shop" title="مشخصات" hint={settings.shopName} icon={Store} tone="sky" {...row}>
+          {adminPart && (
+            <Group title="گزارشات و مالی">
+              <Link to="/sales" className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-slate-800 border-b border-slate-100 last:border-0 active:bg-slate-50">
+                <span className="w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                  <RefreshCw className="w-4 h-4" />
+                </span>
+                <span className="flex-1">فروش، سود و قیمت کالاها</span>
+                <ChevronLeft className="w-4 h-4 text-slate-300" />
+              </Link>
+              <Link to="/performance" className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-slate-800 border-b border-slate-100 active:bg-slate-50">
+                <span className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <Rows3 className="w-4 h-4" />
+                </span>
+                <span className="flex-1">عملکرد (خرید و فروش)</span>
+                <ChevronLeft className="w-4 h-4 text-slate-300" />
+              </Link>
+              <Link to="/credit-report" className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-slate-800 border-b border-slate-100 active:bg-slate-50">
+                <span className="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+                  <Scale className="w-4 h-4" />
+                </span>
+                <span className="flex-1">نسیه و وصول</span>
+                <ChevronLeft className="w-4 h-4 text-slate-300" />
+              </Link>
+              <Link to="/cashbox" className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-slate-800 active:bg-slate-50">
+                <span className="w-7 h-7 rounded-lg bg-emerald-700 text-white flex items-center justify-center shrink-0">
+                  <CreditCard className="w-4 h-4" />
+                </span>
+                <span className="flex-1">صندوق و خرج</span>
+                <ChevronLeft className="w-4 h-4 text-slate-300" />
+              </Link>
+            </Group>
+          )}
+
+          {adminPart && <Group title="فروشگاه و مغازه">
+            <Row id="shop" title="مشخصات فروشگاه" hint={settings.shopName} icon={Store} tone="sky" {...row}>
               <div className="space-y-2">
                 <Field label="نام">
                   <input className={input} disabled={!isAdmin} value={shop.shopName} onChange={(e) => setShop({ ...shop, shopName: e.target.value })} />
@@ -756,12 +780,49 @@ export const SettingsPage: React.FC = () => {
               <BankAccountsSettings cards={settings.bankCards} isAdmin={isAdmin} />
             </Row>
 
+            <Link to="/products" className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-slate-800 border-b border-slate-100 active:bg-slate-50">
+              <span className="w-7 h-7 rounded-lg bg-sky-500 text-white flex items-center justify-center shrink-0">
+                <Tag className="w-4 h-4" />
+              </span>
+              <span className="flex-1">مدیریت کالاها</span>
+              <ChevronLeft className="w-4 h-4 text-slate-300" />
+            </Link>
+
+            <Link to="/inventory" className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-slate-800 border-b border-slate-100 active:bg-slate-50">
+              <span className="w-7 h-7 rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0">
+                <Scale className="w-4 h-4" />
+              </span>
+              <span className="flex-1">انبار و موجودی</span>
+              <ChevronLeft className="w-4 h-4 text-slate-300" />
+            </Link>
+            <Link to="/stocktake" className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-slate-800 border-b border-slate-100 active:bg-slate-50">
+              <span className="w-7 h-7 rounded-lg bg-teal-600 text-white flex items-center justify-center shrink-0">
+                <ClipboardList className="w-4 h-4" />
+              </span>
+              <span className="flex-1">انبارگردانی</span>
+              <ChevronLeft className="w-4 h-4 text-slate-300" />
+            </Link>
+            <Link to="/bulk-prices" className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-slate-800 border-b border-slate-100 active:bg-slate-50">
+              <span className="w-7 h-7 rounded-lg bg-violet-600 text-white flex items-center justify-center shrink-0">
+                <Percent className="w-4 h-4" />
+              </span>
+              <span className="flex-1">تغییر گروهی قیمت</span>
+              <ChevronLeft className="w-4 h-4 text-slate-300" />
+            </Link>
+            <Link to="/buy-prices" className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-slate-800 border-b border-slate-100 active:bg-slate-50">
+              <span className="w-7 h-7 rounded-lg bg-amber-600 text-white flex items-center justify-center shrink-0">
+                <Scale className="w-4 h-4" />
+              </span>
+              <span className="flex-1">بازه قیمت خرید</span>
+              <ChevronLeft className="w-4 h-4 text-slate-300" />
+            </Link>
+
             <Row id="sms" title="متن پیامک‌ها" icon={MessageSquareText} tone="teal" {...row}>
               <SmsTemplatesSettings settings={settings} isAdmin={isAdmin} />
             </Row>
           </Group>}
 
-          {adminPart && <Group title="انبار">
+          {adminPart && <Group title="انبار (سیستمی)">
             <Row id="stock" title="محاسبه مجدد انبار" hint="از روی فاکتورهای خرید و فروش" icon={RefreshCw} tone="emerald" {...row}>
               <p className="text-[11px] text-slate-500 leading-5 mb-2">
                 موجودی هر کالا دوباره حساب می‌شود: خریدهایی که به انبار آریو رسیده‌اند، منهای فروش‌هایی که از موجودی آریو رفته‌اند. فروش از کارخانه، خرید شرکت مادر برای همان بار، و باری که هنوز تحویل نشده وارد این حساب نمی‌شود.

@@ -9,12 +9,21 @@ import { formatJalaliIso as formatJalali } from '../lib/jalali';
 
 type Step = 'start' | 'count' | 'review' | 'done';
 
+function diffLines(products: Product[], counts: Record<string, number | null>) {
+  return products.filter((p) => {
+    if (counts[p._id] == null) return false;
+    const qty = counts[p._id] ?? p.stock;
+    return Math.abs(qty - p.stock) >= 0.0005;
+  });
+}
+
 export const StocktakePage: React.FC = () => {
   const { showNotification } = useNotification();
   const [step, setStep] = useState<Step>('start');
   const [products, setProducts] = useState<Product[]>([]);
   const [index, setIndex] = useState(0);
   const [counts, setCounts] = useState<Record<string, number | null>>({});
+  const [reviewCounts, setReviewCounts] = useState<Record<string, number | null>>({});
   const [draft, setDraft] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -30,18 +39,19 @@ export const StocktakePage: React.FC = () => {
   }, [changed]);
 
   const current = products[index];
-  const counted = useMemo(
-    () => products.filter((p) => counts[p._id] != null),
-    [products, counts],
-  );
-  const diffs = counted.filter((p) => Math.abs((counts[p._id] ?? p.stock) - p.stock) >= 0.0005);
+  const activeCounts = step === 'review' || step === 'done' ? reviewCounts : counts;
+  const diffs = useMemo(() => diffLines(products, activeCounts), [products, activeCounts]);
+  const countedSoFar = useMemo(() => products.filter((p) => counts[p._id] != null).length, [products, counts]);
 
   const begin = async () => {
     setLoading(true);
     try {
-      const list = (await productsService.getProducts()).filter((p) => p.isActive).sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+      const list = (await productsService.getProducts())
+        .filter((p) => p.isActive)
+        .sort((a, b) => a.name.localeCompare(b.name, 'fa'));
       setProducts(list);
       setCounts({});
+      setReviewCounts({});
       setIndex(0);
       setDraft(list[0]?.stock || 0);
       setStep('count');
@@ -52,29 +62,27 @@ export const StocktakePage: React.FC = () => {
     }
   };
 
-  const remember = (qty: number | null) => {
-    if (!current) return;
-    setCounts((prev) => ({ ...prev, [current._id]: qty }));
-  };
-
   const go = (next: number, qty: number | null) => {
-    remember(qty);
+    const snap = current ? { ...counts, [current._id]: qty } : counts;
+    setCounts(snap);
     const i = Math.max(0, Math.min(products.length - 1, next));
     setIndex(i);
     const id = products[i]?._id;
-    const saved = id ? counts[id] : null;
+    const saved = id ? snap[id] : null;
     setDraft(saved != null ? saved : products[i]?.stock || 0);
   };
 
   const finish = (qty: number | null) => {
-    if (current) setCounts((prev) => ({ ...prev, [current._id]: qty }));
+    const snap = { ...counts, ...(current ? { [current._id]: qty } : {}) };
+    setCounts(snap);
+    setReviewCounts(snap);
     setStep('review');
   };
 
   const apply = async () => {
     setSaving(true);
     try {
-      const lines = diffs.map((p) => ({ productId: p._id, countedQty: counts[p._id] ?? p.stock }));
+      const lines = diffs.map((p) => ({ productId: p._id, countedQty: reviewCounts[p._id] ?? p.stock }));
       const res = await productsService.applyStockCount(lines);
       setChanged(res.changed);
       setStep('done');
@@ -111,7 +119,7 @@ export const StocktakePage: React.FC = () => {
 
           {step === 'start' && !!history.length && (
             <div className="bg-white rounded-3xl border border-slate-100 overflow-hidden">
-              <div className="px-4 py-3 text-xs font-bold text-slate-700 border-b border-slate-100">انبارگردانی‌های قبلی</div>
+              <div className="px-4 py-3 text-xs font-bold text-slate-700 border-b border-slate-100">انبارگردانی‌های قبلی (مغایرت‌ها)</div>
               <div className="divide-y divide-slate-100">
                 {history.map((h) => (
                   <div key={h.id}>
@@ -122,7 +130,7 @@ export const StocktakePage: React.FC = () => {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-slate-700">{formatJalali(h.createdAt)}</span>
-                        <span className="text-[10px] text-slate-400">{num(h.changed)} کالا</span>
+                        <span className="text-[10px] text-slate-400">{num(h.changed)} کالا مغایرت</span>
                       </div>
                       <div className="flex items-center gap-2 mt-1 font-mono text-[10px]">
                         <span className="text-rose-600">کم: {num(h.shrink, 2)}</span>
@@ -154,6 +162,7 @@ export const StocktakePage: React.FC = () => {
               <div>
                 <div className="text-base font-black text-slate-800">{current.name}</div>
                 <div className="text-[11px] text-slate-400 mt-1">موجودی سیستم: {num(current.stock, 2)} {current.unit}</div>
+                <div className="text-[10px] text-slate-400 mt-0.5">شمارش‌شده: {num(countedSoFar)} از {num(products.length)}</div>
               </div>
               <div>
                 <div className="text-[11px] text-slate-500 mb-1">موجودی شمارش‌شده ({current.unit})</div>
@@ -187,7 +196,7 @@ export const StocktakePage: React.FC = () => {
               </p>
               <div className="divide-y divide-slate-100">
                 {diffs.map((p) => {
-                  const qty = counts[p._id] ?? p.stock;
+                  const qty = reviewCounts[p._id] ?? p.stock;
                   const delta = qty - p.stock;
                   return (
                     <div key={p._id} className="py-2 flex items-center justify-between gap-2 text-xs">
@@ -215,6 +224,9 @@ export const StocktakePage: React.FC = () => {
             <div className="bg-white rounded-3xl border border-emerald-100 p-4 space-y-2">
               <div className="text-sm font-black text-emerald-800">انبارگردانی ثبت شد</div>
               <p className="text-xs text-slate-600 leading-6">{num(changed)} کالا با عدد شمارش‌شده یکی شد. محاسبهٔ بعدی انبار از روی فاکتورها این اختلاف را پاک نمی‌کند.</p>
+              <button type="button" onClick={() => setStep('start')} className="w-full py-2.5 rounded-2xl bg-sky-600 text-white text-xs font-bold">
+                بازگشت به شروع
+              </button>
             </div>
           )}
         </div>

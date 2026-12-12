@@ -35,7 +35,7 @@ import {
   Target,
   Binoculars,
   Activity,
-  LineChart,
+  Percent,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
@@ -65,114 +65,42 @@ const ACCOUNTS: Item[] = [
   },
 ];
 
-const REPORTS: Item[] = [
-  {
-    path: '/price-chart',
-    title: 'چارت تغییر قیمت',
-    desc: 'تغییر قیمت خرید و فروش همه کالاها، هر کدام جدا',
-    icon: LineChart,
-    tone: 'bg-rose-100 text-rose-700',
-  },
-  {
-    path: '/performance',
-    title: 'عملکرد',
-    desc: 'چارت روزانه، ماهانه و سالانه خرید، فروش، پرداخت',
-    icon: Activity,
-    tone: 'bg-emerald-100 text-emerald-800',
-  },
-  {
-    path: '/sales',
-    title: 'ماژول فروش',
-    desc: 'خرید، فروش، موجودی انبار، سود هر شرکت و نمودار قیمت',
-    icon: TrendingUp,
-    tone: 'bg-emerald-100 text-emerald-600',
-  },
-  {
-    path: '/sales-target',
-    title: 'ماژول تارگت فروش',
-    desc: 'هدف ماه آریو، تارگت هر فروشنده و درصد پیشرفت',
-    icon: Target,
-    tone: 'bg-sky-100 text-sky-700',
-  },
-  {
-    path: '/marketing',
-    title: 'ماژول بازاریابی',
-    desc: 'تارگت بازاریاب، پیگیری مشتری و ثبت لوکیشن روی نقشه',
-    icon: Briefcase,
-    tone: 'bg-emerald-100 text-emerald-700',
-  },
-  {
-    path: '/watch',
-    title: 'ماژول پایش مشتری',
-    desc: 'گرید خودکار، قوانین تماس، دراپ‌سایز و فاکتور پیشنهادی',
-    icon: Binoculars,
-    tone: 'bg-sky-100 text-sky-800',
-  },
-  {
-    path: '/credit-report',
-    title: 'نسیه و وصول',
-    desc: 'بار نسیه، و پولی که از نسیه روزهای قبل برگشته',
-    icon: Hourglass,
-    tone: 'bg-amber-100 text-amber-600',
-  },
-  {
-    path: '/expenses',
-    title: 'خرج و برداشت',
-    desc: 'هزینه‌های مغازه',
-    icon: PieChart,
-    tone: 'bg-violet-100 text-violet-600',
-  },
-  {
-    path: '/cashbox',
-    title: 'صندوق',
-    desc: 'موجودی نقد، کارت‌به‌کارت و پوز',
-    icon: Wallet,
-    tone: 'bg-emerald-100 text-emerald-700',
-  },
-  {
-    path: '/follow-ups',
-    title: 'پیگیری مشتریان',
-    desc: 'دسته‌بندی مشتری و ارسال لیست قیمت',
-    icon: PhoneCall,
-    tone: 'bg-emerald-100 text-emerald-600',
-  },
-  {
-    path: '/inflation',
-    title: 'گرانی بار',
-    desc: 'سود خرید و فروش، جدا از گران شدن کالا',
-    icon: Flame,
-    tone: 'bg-orange-100 text-orange-600',
-  },
-  {
-    path: '/inventory',
-    title: 'ماژول انبار',
-    desc: 'موجودی هر کالا، وزن، ارزش خرید و فروش',
-    icon: Scale,
-    tone: 'bg-sky-100 text-sky-600',
-  },
-];
-
+/** کار مغازه — زیر همان بخش حساب‌ها، با مدیریت کالا در ابتدا */
 const SHOP: Item[] = [
-  {
-    path: '/home-layout',
-    title: 'چیدمان صفحه اول',
-    desc: 'قالب پیش‌فرض، یا کارت‌ها را خودتان بچینید. برای هر کاربر جدا ذخیره می‌شود',
-    icon: LayoutGrid,
-    tone: 'bg-sky-100 text-sky-700',
-  },
   {
     path: '/products',
     title: 'مدیریت کالاها',
-    desc: 'لیست کالا، دسته‌بندی و ویرایش',
+    desc: 'لیست کالا، دسته‌بندی، ویرایش و حذف از انبار',
     icon: Tag,
     tone: 'bg-sky-100 text-sky-600',
   },
   {
+    path: '/inventory',
+    title: 'انبار و موجودی',
+    desc: 'موجودی هر کالا، وزن، ارزش و مغایرت انبارگردانی',
+    icon: Scale,
+    tone: 'bg-sky-100 text-sky-600',
+  },
+  {
+    path: '/stocktake',
+    title: 'انبارگردانی',
+    desc: 'شمارش قدم‌به‌قدم و ثبت مغایرت',
+    icon: ClipboardList,
+    tone: 'bg-teal-100 text-teal-700',
+  },
+  {
     path: '/prices',
-    title: 'تعیین قیمت',
-    desc: 'آخرین خرید هر شرکت، درصد یا قیمت فروش',
+    title: 'تعیین قیمت فروش',
+    desc: 'آخرین خرید هر شرکت، درصد یا قیمت هر کالا',
     icon: BadgePercent,
     tone: 'bg-violet-100 text-violet-700',
+  },
+  {
+    path: '/bulk-prices',
+    title: 'تغییر گروهی قیمت',
+    desc: 'درصد یا سود روی همهٔ کالاها — با پیش‌نمایش',
+    icon: Percent,
+    tone: 'bg-violet-100 text-violet-800',
   },
   {
     path: '/catalog-manage',
@@ -191,44 +119,117 @@ const SHOP: Item[] = [
   {
     path: '/workshop',
     title: 'تولید کارگاهی',
-    desc: 'ترکیب مواد، بسته‌بندی و تبدیل موجودی به محصول',
+    desc: 'ترکیب مواد و تبدیل موجودی',
     icon: Factory,
     tone: 'bg-sky-100 text-sky-600',
   },
   {
-    path: '/stocktake',
-    title: 'انبارگردانی',
-    desc: 'شمارش کالاها یکی‌یکی و اصلاح موجودی',
-    icon: ClipboardList,
-    tone: 'bg-teal-100 text-teal-700',
+    path: '/home-layout',
+    title: 'چیدمان صفحه اول',
+    desc: 'کارت‌های داشبورد برای هر کاربر',
+    icon: LayoutGrid,
+    tone: 'bg-sky-100 text-sky-700',
   },
   {
     path: '/settings',
     title: 'چیدمان فروش',
-    desc: 'اسم سردسته‌ها، ترتیب دسته‌ها و ظاهر صفحه فروش',
+    desc: 'دسته‌ها و ظاهر صفحهٔ فروش',
     icon: Settings,
     tone: 'bg-slate-100 text-slate-700',
   },
   {
     path: '/proformas',
     title: 'پیش‌فاکتور',
-    desc: 'فاکتورهایی که هنوز بارشان نرفته',
+    desc: 'بارهایی که هنوز رفته نشده‌اند',
     icon: ClipboardList,
     tone: 'bg-teal-100 text-teal-700',
   },
   {
     path: '/cheques',
     title: 'چک‌ها',
-    desc: 'چک دریافتی و پرداختی، و سررسید',
+    desc: 'دریافتی، پرداختی و سررسید',
     icon: Wallet,
     tone: 'bg-indigo-100 text-indigo-600',
   },
   {
     path: '/customers-map',
     title: 'نقشه مشتریان',
-    desc: 'جای سوپرمارکت‌ها و بدهکارها روی نقشه مپ',
+    desc: 'جای مشتریان روی نقشه',
     icon: MapPin,
     tone: 'bg-fuchsia-100 text-fuchsia-600',
+  },
+  {
+    path: '/sales-target',
+    title: 'تارگت فروش',
+    desc: 'هدف ماه و پیشرفت فروشنده‌ها',
+    icon: Target,
+    tone: 'bg-sky-100 text-sky-700',
+  },
+  {
+    path: '/marketing',
+    title: 'بازاریابی',
+    desc: 'تارگت بازاریاب و پیگیری',
+    icon: Briefcase,
+    tone: 'bg-emerald-100 text-emerald-700',
+  },
+  {
+    path: '/watch',
+    title: 'پایش مشتری',
+    desc: 'قوانین تماس و فاکتور پیشنهادی',
+    icon: Binoculars,
+    tone: 'bg-sky-100 text-sky-800',
+  },
+  {
+    path: '/follow-ups',
+    title: 'پیگیری مشتریان',
+    desc: 'دسته‌بندی و لیست قیمت',
+    icon: PhoneCall,
+    tone: 'bg-emerald-100 text-emerald-600',
+  },
+];
+
+const REPORTS: Item[] = [
+  {
+    path: '/sales',
+    title: 'فروش، سود و قیمت کالاها',
+    desc: 'خرید و فروش، موجودی، نمودار قیمت و سود هر شرکت',
+    icon: TrendingUp,
+    tone: 'bg-emerald-100 text-emerald-600',
+  },
+  {
+    path: '/performance',
+    title: 'عملکرد',
+    desc: 'نمودار روزانه و ماهانه خرید، فروش و پرداخت',
+    icon: Activity,
+    tone: 'bg-emerald-100 text-emerald-800',
+  },
+  {
+    path: '/credit-report',
+    title: 'نسیه و وصول',
+    desc: 'بار نسیه و پول برگشتی',
+    icon: Hourglass,
+    tone: 'bg-amber-100 text-amber-600',
+  },
+  {
+    path: '/cashbox',
+    title: 'صندوق و خرج',
+    desc: 'نقد، پوز، کارت‌به‌کارت و هزینه‌های مغازه',
+    icon: Wallet,
+    tone: 'bg-emerald-100 text-emerald-700',
+  },
+  {
+    path: '/expenses',
+    title: 'خرج و برداشت',
+    desc: 'هزینه‌های روزانه مغازه',
+    icon: PieChart,
+    tone: 'bg-violet-100 text-violet-600',
+  },
+  {
+    path: '/inflation',
+    title: 'گرانی بار',
+    desc: 'سود واقعی در برابر گران شدن موجودی',
+    icon: Flame,
+    tone: 'bg-orange-100 text-orange-600',
   },
 ];
 
@@ -236,21 +237,21 @@ const ADMIN: Item[] = [
   {
     path: '/settings?part=admin',
     title: 'تنظیمات و پشتیبان',
-    desc: 'نام فروشگاه، کارت واریز، متن پیامک و نسخه پشتیبان',
+    desc: 'فروشگاه، حساب بانکی، انبار و پشتیبان',
     icon: DatabaseBackup,
     tone: 'bg-rose-100 text-rose-600',
   },
   {
     path: '/users',
     title: 'کاربران و دسترسی',
-    desc: 'ساخت حساب برای همکاران، نقش، غیرفعال کردن و ریست رمز',
+    desc: 'حساب همکاران، نقش و ریست رمز',
     icon: Users,
     tone: 'bg-sky-100 text-sky-600',
   },
   {
     path: '/logs',
-    title: 'گزارش رویدادها (لاگ)',
-    desc: 'هر ثبت، ویرایش و حذف: چه کسی، کی و چه چیزی',
+    title: 'گزارش رویدادها',
+    desc: 'ثبت، ویرایش و حذف در سیستم',
     icon: History,
     tone: 'bg-rose-100 text-rose-600',
   },
@@ -260,7 +261,7 @@ const STAFF: Item[] = [
   {
     path: '/users',
     title: 'تغییر رمز من',
-    desc: 'رمز ورود؛ برای تأیید هر حذف هم پرسیده می‌شود',
+    desc: 'رمز ورود حساب شما',
     icon: KeyRound,
     tone: 'bg-violet-100 text-violet-600',
   },
@@ -312,7 +313,7 @@ export const MoreTab: React.FC = () => {
   const { showNotification } = useNotification();
   const navigate = useNavigate();
   const pwa = usePwaInstall();
-  const [open, setOpen] = useState({ money: true, reports: true, shop: false, security: false });
+  const [open, setOpen] = useState({ accounts: true, reports: true, security: false });
   const isAdmin = user?.role === 'admin';
 
   const handleInstall = async () => {
@@ -321,7 +322,6 @@ export const MoreTab: React.FC = () => {
       showNotification({ title: 'نصب اپ', message: result.message, type: 'info' });
     }
   };
-
 
   const handleLogout = () => {
     logout();
@@ -372,20 +372,23 @@ export const MoreTab: React.FC = () => {
           </div>
 
           <Group
-            title="حساب‌ها"
-            hint="شرکت مادر و تأمین‌کننده‌ها"
+            title="حساب‌ها و کار مغازه"
+            hint="شرکت‌ها، کالا، انبار، قیمت و چک"
             tone="text-rose-800"
-            open={open.money}
-            onToggle={() => setOpen((s) => ({ ...s, money: !s.money }))}
+            open={open.accounts}
+            onToggle={() => setOpen((s) => ({ ...s, accounts: !s.accounts }))}
           >
             {ACCOUNTS.map((item) => (
+              <Row key={item.path} item={item} onOpen={navigate} />
+            ))}
+            {SHOP.map((item) => (
               <Row key={item.path} item={item} onOpen={navigate} />
             ))}
           </Group>
 
           <Group
             title="گزارشات"
-            hint="فروش، نسیه، صندوق و انبار"
+            hint="فروش، نسیه، صندوق و گرانی"
             tone="text-emerald-800"
             open={open.reports}
             onToggle={() => setOpen((s) => ({ ...s, reports: !s.reports }))}
@@ -396,20 +399,8 @@ export const MoreTab: React.FC = () => {
           </Group>
 
           <Group
-            title="کار مغازه"
-            hint="کالا، چیدمان فروش، چک و نقشه"
-            tone="text-sky-800"
-            open={open.shop}
-            onToggle={() => setOpen((s) => ({ ...s, shop: !s.shop }))}
-          >
-            {SHOP.map((item) => (
-              <Row key={item.path} item={item} onOpen={navigate} />
-            ))}
-          </Group>
-
-          <Group
             title="مدیریت و امنیت"
-            hint={isAdmin ? 'تنظیمات، پشتیبان، کاربران و لاگ' : 'رمز حساب شما'}
+            hint={isAdmin ? 'تنظیمات، پشتیبان، کاربران' : 'رمز حساب شما'}
             tone="text-rose-800"
             open={open.security}
             onToggle={() => setOpen((s) => ({ ...s, security: !s.security }))}
