@@ -33,8 +33,14 @@ export class ProformasController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: ProformaTermsDto) {
-    return this.proformas.update(id, dto);
+  update(@Param('id') id: string, @Body() dto: ProformaTermsDto, @Request() req: any) {
+    return this.proformas.update(id, dto, actorName(req));
+  }
+
+  /** "ارسال به مشتری" — records that the sheet was sent (the SMS/share itself is client-side). */
+  @Post(':id/send')
+  send(@Param('id') id: string, @Request() req: any) {
+    return this.proformas.markSent(id, actorName(req));
   }
 
   @Post(':id/ship')
@@ -43,7 +49,7 @@ export class ProformasController {
   }
 
   @Post(':id/cancel')
-  cancel(@Param('id') id: string) {
-    return this.proformas.cancel(id);
+  cancel(@Param('id') id: string, @Request() req: any) {
+    return this.proformas.cancel(id, actorName(req));
   }
 }

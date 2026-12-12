@@ -809,7 +809,16 @@ export class InvoicesService implements OnApplicationBootstrap {
   ): Promise<InvoiceDocument> {
     const dto = this.withServerTotals(rawDto);
     if (!companyName) {
-      const parts = await this.divideByCompany(dto);
+      // A sale is always one invoice with all its lines, even when they come from several companies.
+      // Purchases still get one invoice per supplier, since each supplier has its own account.
+      const isSaleDoc = (dto.type || 'sale') === 'sale';
+      let parts: { company: string; dto: CreateInvoiceDto }[];
+      if (isSaleDoc) {
+        const groups = await this.divideByCompany(dto);
+        parts = [{ company: groups.length === 1 ? groups[0].company : PARENT_COMPANY, dto }];
+      } else {
+        parts = await this.divideByCompany(dto);
+      }
       if (parts.length > 1) {
         const made: InvoiceDocument[] = [];
         for (const part of parts) made.push(await this.create(part.dto, recordedByName, extra, part.company));

@@ -52,6 +52,11 @@ export class ProductsController {
     return this.productsService.applyStockCount(dto, recordedByName);
   }
 
+  @Get('stock-counts')
+  async listStockCounts(@Query('limit') limit?: string) {
+    return this.productsService.listStockCounts(Number(limit) || 30);
+  }
+
   @Post('bulk-price')
   async bulkUpdatePrices(
     @Body() dto: BulkPriceUpdateDto,

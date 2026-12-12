@@ -1,77 +1,76 @@
+import { jsPDF } from 'jspdf';
+import html2canvas from 'html2canvas';
+
+const A4_MARGIN_MM = 10;
+const RENDER_WIDTH_PX = 794; // A4 width at 96 dpi
+
 /**
- * Print a single element in isolation.
+ * Render an element to a multi-page A4 PDF and download it.
  *
- * `window.print()` on the whole page prints the entire app shell and, on iOS/PWA,
- * an Ionic modal keeps its content inside a shadow scroll container with a fixed
- * height — the result is a blank or truncated invoice. Instead we clone the target
- * into a same-origin iframe, copy the document's styles (and a <base> so font/asset
- * URLs resolve), lay the sheet out at A4 width, then print only that.
+ * Printing the live page (`window.print()` or an iframe) produced blank sheets inside the
+ * Ionic modal, so we rasterise a detached copy of the element at A4 width with html2canvas
+ * and paginate it into jsPDF. The result is a real PDF file, not a print dialog.
  */
-export function printElement(el: HTMLElement, title = 'چاپ'): void {
+export async function printElement(el: HTMLElement, fileName = 'invoice.pdf'): Promise<void> {
   const clone = el.cloneNode(true) as HTMLElement;
-  // Strip on-screen-only controls that were marked to hide when printing.
-  clone.querySelectorAll('.print-hidden').forEach((node) => node.remove());
+  // Strip on-screen-only controls (buttons, toggles, hidden-on-print blocks).
+  clone.querySelectorAll('.print-hidden, .print\\:hidden').forEach((node) => node.remove());
 
-  const frame = document.createElement('iframe');
-  frame.setAttribute('aria-hidden', 'true');
-  frame.setAttribute('title', title);
-  frame.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;border:0;visibility:hidden;';
-  document.body.appendChild(frame);
-
-  const win = frame.contentWindow;
-  const doc = win?.document;
-  const cleanup = () => frame.remove();
-
-  // Fallback if a sandboxed context blocks the iframe document.
-  if (!win || !doc) {
-    cleanup();
-    window.print();
-    return;
-  }
-
-  doc.open();
-  doc.write(
-    `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">` +
-      `<base href="${document.baseURI || window.location.origin + '/'}"><title>${title}</title>` +
-      `</head><body></body></html>`,
-  );
-
-  // Bring over the app stylesheet(s) and any injected <style> so Tailwind utilities apply.
-  document.querySelectorAll('style, link[rel="stylesheet"]').forEach((node) => {
-    doc.head.appendChild(node.cloneNode(true));
-  });
-
-  doc.close();
-
-  doc.body.style.cssText =
-    'margin:0;background:#fff;color:#0f172a;' +
+  const host = document.createElement('div');
+  host.setAttribute('dir', 'rtl');
+  host.style.cssText =
+    `position:fixed;top:0;left:0;width:${RENDER_WIDTH_PX}px;background:#fff;color:#0f172a;` +
+    'padding:16px;box-sizing:border-box;z-index:-1;pointer-events:none;' +
     "font-family:'Vazirmatn Variable','Vazirmatn',-apple-system,BlinkMacSystemFont,sans-serif;";
-  const wrap = doc.createElement('div');
-  wrap.style.cssText = 'box-sizing:border-box;width:794px;max-width:100%;margin:0 auto;padding:8mm 6mm;';
-  wrap.appendChild(clone);
-  doc.body.appendChild(wrap);
+  host.appendChild(clone);
+  document.body.appendChild(host);
 
-  const doPrint = () => {
-    try {
-      win.focus();
-      win.print();
-    } finally {
-      // Keep the frame a moment longer so iOS/Safari can read its content, then remove it.
-      window.setTimeout(cleanup, 1500);
+  try {
+    if (document.fonts?.ready) await document.fonts.ready;
+
+    const canvas = await html2canvas(host, {
+      scale: 2,
+      backgroundColor: '#ffffff',
+      useCORS: true,
+      logging: false,
+      windowWidth: RENDER_WIDTH_PX,
+    });
+
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const imgWidth = pageWidth - A4_MARGIN_MM * 2;
+    const pxPerMm = canvas.width / imgWidth;
+    const pageHeightPx = Math.floor((pageHeight - A4_MARGIN_MM * 2) * pxPerMm);
+
+    let offsetPx = 0;
+    while (offsetPx < canvas.height) {
+      const sliceHeight = Math.min(pageHeightPx, canvas.height - offsetPx);
+      const slice = document.createElement('canvas');
+      slice.width = canvas.width;
+      slice.height = sliceHeight;
+      const sliceCtx = slice.getContext('2d');
+      if (!sliceCtx) throw new Error('canvas context unavailable');
+      sliceCtx.fillStyle = '#ffffff';
+      sliceCtx.fillRect(0, 0, slice.width, slice.height);
+      sliceCtx.drawImage(canvas, 0, offsetPx, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
+
+      if (offsetPx > 0) pdf.addPage();
+      pdf.addImage(slice.toDataURL('image/png'), 'PNG', A4_MARGIN_MM, A4_MARGIN_MM, imgWidth, sliceHeight / pxPerMm);
+      offsetPx += sliceHeight;
     }
-  };
-  // Give stylesheets/fonts/images a beat to settle before opening the print dialog.
-  if (doc.readyState === 'complete') window.setTimeout(doPrint, 350);
-  else win.addEventListener('load', () => window.setTimeout(doPrint, 350), { once: true });
+
+    pdf.save(fileName);
+  } finally {
+    host.remove();
+  }
 }
 
-/** Print the invoice sheet rendered inside the open invoice-detail modal. */
-export function printInvoiceSheet(): void {
+/** Export the invoice sheet rendered inside the open invoice-detail modal as a PDF. */
+export async function printInvoiceSheet(invoiceNumber = 'invoice'): Promise<void> {
   const scope = document.querySelector('.invoice-detail-modal') ?? document;
   const sheet = scope.querySelector('.invoice-print-sheet') as HTMLElement | null;
-  if (!sheet) {
-    window.print();
-    return;
-  }
-  printElement(sheet, 'چاپ فاکتور');
+  if (!sheet) throw new Error('invoice sheet not found');
+  const safeName = invoiceNumber.replace(/[^\w-]+/g, '_') || 'invoice';
+  await printElement(sheet, `${safeName}.pdf`);
 }

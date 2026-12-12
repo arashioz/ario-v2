@@ -11,6 +11,45 @@ import {
 
 export type ProformaDocument = Proforma & Document;
 
+/** One field that changed in a revision, kept so the sheet can show a readable history. */
+@Schema({ _id: false })
+export class ProformaChange {
+  @Prop({ required: true })
+  field: string;
+
+  @Prop({ default: '' })
+  label: string;
+
+  @Prop({ type: MongooseSchema.Types.Mixed })
+  from?: unknown;
+
+  @Prop({ type: MongooseSchema.Types.Mixed })
+  to?: unknown;
+}
+
+export const ProformaChangeSchema = SchemaFactory.createForClass(ProformaChange);
+
+/** A recorded revision of the pre-invoice: who touched it, what for and what changed. */
+@Schema({ _id: false })
+export class ProformaRevision {
+  @Prop({ type: Date, default: Date.now })
+  at: Date;
+
+  @Prop({ default: 'کاربر سیستم' })
+  by: string;
+
+  @Prop({ type: String, enum: ['update', 'send', 'ship', 'cancel'], default: 'update' })
+  action: string;
+
+  @Prop({ default: '' })
+  summary: string;
+
+  @Prop({ type: [ProformaChangeSchema], default: [] })
+  changes: ProformaChange[];
+}
+
+export const ProformaRevisionSchema = SchemaFactory.createForClass(ProformaRevision);
+
 /**
  * پیش‌فاکتور: a supermarket/wholesale order waiting for delivery.
  * It touches neither stock nor customer balances until it is shipped and becomes an invoice.
@@ -99,6 +138,16 @@ export class Proforma {
 
   @Prop({ default: 'مدیر سیستم' })
   createdByName: string;
+
+  /** Every edit, send, shipment and cancellation, newest last. */
+  @Prop({ type: [ProformaRevisionSchema], default: [] })
+  history: ProformaRevision[];
+
+  @Prop({ type: Date })
+  lastSentAt?: Date;
+
+  @Prop({ default: 0 })
+  sentCount: number;
 
   createdAt?: Date;
   updatedAt?: Date;

@@ -2,7 +2,7 @@ import { IsArray, IsEnum, IsNumber, IsOptional, IsString, Min, ValidateNested } 
 import { Type } from 'class-transformer';
 import { DepositAccountsDto, SplitDetailsDto } from '../../invoices/dto/create-invoice.dto';
 
-/** Sell price (and factory cost) edited on a pending proforma line. */
+/** One line of a pending proforma: price, and (when the whole list is sent) its quantity. */
 export class ProformaItemPriceDto {
   @IsString()
   productId: string;
@@ -15,6 +15,13 @@ export class ProformaItemPriceDto {
   @IsNumber()
   @Min(0)
   factoryUnitCost?: number;
+
+  /** Counted in the product's stock unit. Omitted = keep the stored quantity; 0 = drop the line. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  quantity?: number;
 }
 
 /** Delivery / payment details that can change until the order ships. */
@@ -66,6 +73,16 @@ export class ProformaTermsDto {
   @IsOptional()
   @IsString()
   branchName?: string;
+
+  /** Move the order to another customer; name, phone and branches follow it. */
+  @IsOptional()
+  @IsString()
+  customerId?: string;
+
+  /** Order date (ISO or YYYY-MM-DD) — backdating a pre-invoice is allowed. */
+  @IsOptional()
+  @IsString()
+  orderDate?: string;
 
   @IsOptional()
   @IsEnum(['shop', 'factory'])

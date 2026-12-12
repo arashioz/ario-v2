@@ -16,12 +16,14 @@ interface Props {
   onRemove: (productId: string) => void;
   /** Factory shipments are not limited by Ario stock. */
   ignoreStock?: boolean;
+  /** Quantity of this same product already sitting in the cart (excluding the line being edited). */
+  inCart?: number;
 }
 
 const faNum = (n: number) => (n ? n.toLocaleString('fa-IR', { maximumFractionDigits: 3, useGrouping: false }) : '');
 
 /** Type the amount by count or by weight; price per package or per kilo. */
-export const QuantitySheet: React.FC<Props> = ({ product, saleType, existing, onClose, onConfirm, onRemove, ignoreStock }) => {
+export const QuantitySheet: React.FC<Props> = ({ product, saleType, existing, onClose, onConfirm, onRemove, ignoreStock, inCart }) => {
   const sellBy = product?.sellBy || 'stock';
   const perUnit = product ? kgPerUnit(product) : 0;
   const altRatio = sellBy === 'other' ? product?.salePerStock || 0 : perUnit || 1;
@@ -99,7 +101,11 @@ export const QuantitySheet: React.FC<Props> = ({ product, saleType, existing, on
   const unitPrice = priceBy === 'unit' ? price : Math.round(price * (lockAlt ? altRatio : perUnit));
   const total = Math.round(quantity * unitPrice);
   const listPrice = tierPrice(product, saleType);
-  const overStock = !ignoreStock && quantity > product.stock;
+  // "Remaining" is what is left after whatever this product already has in the cart — the raw
+  // product.stock made the sheet claim a full warehouse while the cart was already holding part of it.
+  const reserved = Math.max(0, inCart || 0);
+  const available = Math.max(0, product.stock - reserved);
+  const overStock = !ignoreStock && quantity > available;
   const fractional = Math.abs(quantity - Math.round(quantity)) > 0.001;
 
   const switchBy = (next: 'unit' | 'kg') => {
@@ -135,7 +141,7 @@ export const QuantitySheet: React.FC<Props> = ({ product, saleType, existing, on
         perUnit > 0 && perUnit !== 1 ? `${formatToman(Math.round(listPrice / perUnit))} هر کیلو` : '',
         ignoreStock
           ? 'از کارخانه — از موجودی آریو کم نمی‌شود'
-          : `موجودی ${num(product.stock, 1)} ${product.unit}${perUnit > 0 && perUnit !== 1 ? ` (${weight(product.stock * perUnit)})` : ''}`,
+          : `باقی‌مانده در انبار ${num(available, 1)} ${product.unit}${perUnit > 0 && perUnit !== 1 ? ` (${weight(available * perUnit)})` : ''}${reserved > 0 ? ` · ${num(reserved, 1)} در سبد` : ''}`,
       ]
         .filter(Boolean)
         .join(' · ')}
@@ -230,8 +236,8 @@ export const QuantitySheet: React.FC<Props> = ({ product, saleType, existing, on
             )}
             {overStock && (
               <p className="text-[10px] text-rose-600 flex items-center justify-center gap-1">
-                <AlertTriangle className="w-3 h-3" /> بیشتر از موجودی ({num(product.stock, 1)} {product.unit}
-                {perUnit > 0 && perUnit !== 1 && ` · ${weight(product.stock * perUnit)}`})
+                <AlertTriangle className="w-3 h-3" /> بیشتر از باقی‌مانده ({num(available, 1)} {product.unit}
+                {perUnit > 0 && perUnit !== 1 && ` · ${weight(available * perUnit)}`})
               </p>
             )}
           </div>

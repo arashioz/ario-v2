@@ -25,6 +25,7 @@ import { ShieldCheck, Briefcase, MapPin } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { CustomerStats } from '../../services/customers.service';
 import { HomeBoard } from './HomeBoard';
+import { CategoryPriceListCard } from '../../components/products/CategoryPriceListCard';
 
 export const HomeTab: React.FC = () => {
   const { user } = useAuth();
@@ -158,6 +159,7 @@ export const HomeTab: React.FC = () => {
             onNewCustomer={() => setIsNewCustomerOpen(true)}
             refreshKey={refreshKey}
           />
+          <CategoryPriceListCard />
         </div>
 
         <JalaliDateSheet open={dateOpen} value={homeDate} title="تاریخ" max={todayYmd()} onClose={() => setDateOpen(false)} onSelect={setHomeDate} />

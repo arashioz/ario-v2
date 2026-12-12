@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { IonContent, IonPage } from '@ionic/react';
 import { ReportHeader } from '../components/reports/ReportUI';
-import { productsService, type Product } from '../services/products.service';
+import { productsService, type Product, type StockCountSummary } from '../services/products.service';
 import { apiErrorMessage } from '../services/invoices.service';
 import { useNotification } from '../context/NotificationContext';
 import { num, parseDecimal } from '../lib/format';
+import { formatJalaliIso as formatJalali } from '../lib/jalali';
 
 type Step = 'start' | 'count' | 'review' | 'done';
 
@@ -18,6 +19,15 @@ export const StocktakePage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [changed, setChanged] = useState(0);
+  const [history, setHistory] = useState<StockCountSummary[]>([]);
+  const [openCount, setOpenCount] = useState('');
+
+  useEffect(() => {
+    productsService
+      .listStockCounts(20)
+      .then(setHistory)
+      .catch(() => undefined);
+  }, [changed]);
 
   const current = products[index];
   const counted = useMemo(
@@ -96,6 +106,46 @@ export const StocktakePage: React.FC = () => {
               >
                 {loading ? 'در حال آماده‌سازی…' : 'شروع شمارش'}
               </button>
+            </div>
+          )}
+
+          {step === 'start' && !!history.length && (
+            <div className="bg-white rounded-3xl border border-slate-100 overflow-hidden">
+              <div className="px-4 py-3 text-xs font-bold text-slate-700 border-b border-slate-100">انبارگردانی‌های قبلی</div>
+              <div className="divide-y divide-slate-100">
+                {history.map((h) => (
+                  <div key={h.id}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenCount((v) => (v === h.id ? '' : h.id))}
+                      className="w-full px-4 py-2.5 text-right text-[11px]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-700">{formatJalali(h.createdAt)}</span>
+                        <span className="text-[10px] text-slate-400">{num(h.changed)} کالا</span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-1 font-mono text-[10px]">
+                        <span className="text-rose-600">کم: {num(h.shrink, 2)}</span>
+                        <span className="text-emerald-700">زیاد: {num(h.grow, 2)}</span>
+                        {h.createdByName && <span className="text-slate-400">· {h.createdByName}</span>}
+                      </div>
+                    </button>
+                    {openCount === h.id && (
+                      <div className="px-4 pb-3 space-y-1">
+                        {h.lines.map((l) => (
+                          <div key={l.productId} className="flex items-center justify-between text-[10px]">
+                            <span className="text-slate-600 truncate">{l.name}</span>
+                            <span className={`font-mono font-bold ${l.delta < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                              {l.delta > 0 ? '+' : ''}
+                              {num(l.delta, 2)} {l.unit}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

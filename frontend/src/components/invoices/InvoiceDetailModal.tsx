@@ -199,8 +199,12 @@ export const InvoiceDetailModal: React.FC<InvoiceDetailModalProps> = ({
     .filter((m) => invoice.depositAccounts?.[m])
     .map((m) => ({ method: m, title: accountTitle(settings.bankCards, invoice.depositAccounts?.[m]) }));
 
-  const handlePrint = () => {
-    printInvoiceSheet();
+  const handlePrint = async () => {
+    try {
+      await printInvoiceSheet(invoice.invoiceNumber);
+    } catch {
+      showNotification({ title: 'PDF ساخته نشد', message: 'دوباره تلاش کنید.', type: 'error' });
+    }
   };
 
   return (

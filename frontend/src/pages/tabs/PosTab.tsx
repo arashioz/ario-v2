@@ -498,6 +498,9 @@ export const PosTab: React.FC = () => {
           product={editing}
           saleType={saleType}
           existing={editingLine}
+          inCart={lines
+            .filter((l) => l.product._id === editing._id && l !== editingLine)
+            .reduce((sum, l) => sum + l.quantity, 0)}
           onClose={() => setEditing(null)}
           onConfirm={upsert}
           onRemove={remove}

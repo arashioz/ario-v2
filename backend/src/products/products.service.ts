@@ -748,15 +748,20 @@ export class ProductsService implements OnModuleInit {
   /** Sets counted quantities and remembers the difference so a later invoice rebuild does not wipe the count. */
   async applyStockCount(dto: ApplyStockCountDto, recordedByName: string) {
     if (!dto.lines?.length) throw new BadRequestException('کالایی برای ثبت شمارش نیست');
+    const r3 = (n: number) => Math.round(n * 1000) / 1000;
     const lines: { productId: string; name: string; unit: string; systemQty: number; countedQty: number; delta: number }[] = [];
     for (const row of dto.lines) {
       const product = await this.productModel.findById(row.productId).exec();
       if (!product || !product.isActive) continue;
-      const countedQty = Math.round(row.countedQty * 1000) / 1000;
-      const systemQty = Math.round((product.stock || 0) * 1000) / 1000;
-      const delta = Math.round((countedQty - systemQty) * 1000) / 1000;
+      const countedQty = r3(Number(row.countedQty) || 0);
+      const systemQty = r3(product.stock || 0);
+      const delta = r3(countedQty - systemQty);
       if (Math.abs(delta) < 0.0005) continue;
-      product.stockAdjust = Math.round(((product.stockAdjust || 0) + delta) * 1000) / 1000;
+      // A rebuild recomputes stock as ledgerBaseline + stockAdjust, so the adjustment has to be
+      // derived from the ledger baseline. Piling today's delta on top of an adjustment that had
+      // already drifted away from the ledger made the next rebuild throw the count away.
+      const ledgerBaseline = r3(systemQty - (product.stockAdjust || 0));
+      product.stockAdjust = r3(countedQty - ledgerBaseline);
       product.stock = countedQty;
       await product.save();
       lines.push({ productId: String(product._id), name: product.name, unit: product.unit || '', systemQty, countedQty, delta });
@@ -764,6 +769,26 @@ export class ProductsService implements OnModuleInit {
     if (!lines.length) throw new BadRequestException('شمارش با موجودی سیستم یکی است و چیزی برای اصلاح نماند');
     const saved = await this.stockCountModel.create({ lines, createdByName: recordedByName || 'مدیر سیستم' });
     return { id: String(saved._id), changed: lines.length, lines };
+  }
+
+  /** Past physical counts, newest first — the discrepancy record of the warehouse. */
+  async listStockCounts(limit = 30) {
+    const take = Math.min(200, Math.max(1, Math.round(Number(limit) || 30)));
+    const docs = await this.stockCountModel.find().sort({ createdAt: -1 }).limit(take).lean();
+    return docs.map((doc: any) => {
+      const lines = doc.lines || [];
+      const shrink = lines.filter((l: any) => l.delta < 0).reduce((s: number, l: any) => s + Math.abs(l.delta), 0);
+      const grow = lines.filter((l: any) => l.delta > 0).reduce((s: number, l: any) => s + l.delta, 0);
+      return {
+        id: String(doc._id),
+        createdAt: doc.createdAt,
+        createdByName: doc.createdByName || '',
+        changed: lines.length,
+        shrink: Math.round(shrink * 1000) / 1000,
+        grow: Math.round(grow * 1000) / 1000,
+        lines,
+      };
+    });
   }
 
   async updateStock(_id: string, _dto: UpdateStockDto): Promise<ProductDocument> {

@@ -29,9 +29,11 @@ import { FollowUpCard } from '../../components/followups/FollowUpCard';
 import { StickyNotesCard } from '../../components/notes/StickyNotesCard';
 import { HomeTargetCard } from '../../components/target/HomeTargetCard';
 import { WatchBoardCard } from '../../components/watch/WatchBoardCard';
+import { ReadyToShipCard } from '../../components/proformas/ReadyToShipCard';
 
 export const HOME_WIDGETS = [
   { id: 'warehouse', title: 'انبار', hint: 'ارزش موجودی شرکت مادر' },
+  { id: 'readyToShip', title: 'بار آماده ارسال', hint: 'پیش‌فاکتورهای منتظر ارسال بار' },
   { id: 'shortcuts', title: 'دسترسی سریع', hint: 'فاکتور، بدهی، کالا و هزینه' },
   { id: 'chart', title: 'نمودار فروش', hint: 'هفت روز، تومان یا وزن' },
   { id: 'collections', title: 'پرداختی‌ها', hint: 'نقد فروش و وصول نسیه' },
@@ -46,7 +48,7 @@ export const HOME_WIDGETS = [
 ] as const;
 
 export type HomeWidgetId = (typeof HOME_WIDGETS)[number]['id'];
-export const DEFAULT_HOME: HomeWidgetId[] = ['warehouse', 'shortcuts', 'today', 'profit', 'debts', 'collections', 'company', 'chart', 'followups', 'notes'];
+export const DEFAULT_HOME: HomeWidgetId[] = ['warehouse', 'readyToShip', 'shortcuts', 'today', 'profit', 'debts', 'collections', 'company', 'chart', 'followups', 'notes'];
 
 export const homeOrder = (layout?: string[]): HomeWidgetId[] => {
   const known = new Set<string>(HOME_WIDGETS.map((item) => item.id));
@@ -359,6 +361,7 @@ export const HomeBoard: React.FC<{
       </div>
     ),
     followups: <FollowUpCard refreshKey={refreshKey} />,
+    readyToShip: <ReadyToShipCard refreshKey={refreshKey} />,
     notes: <StickyNotesCard refreshKey={refreshKey} />,
     target: <HomeTargetCard refreshKey={refreshKey} />,
     watch: <WatchBoardCard refreshKey={refreshKey} />,

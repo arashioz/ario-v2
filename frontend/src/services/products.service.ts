@@ -72,6 +72,7 @@ export interface Product {
   priceSupermarket?: number;
   priceWholesale?: number;
   priceDistributor?: number;
+  factoryPrice?: number | null;
   stock: number;
   minStockAlert: number;
   priceHistory: PriceHistoryItem[];
@@ -164,6 +165,25 @@ export interface BulkPricePreviewItem {
   profitAfter: number;
   buyAfter?: number;
   skipped?: string;
+}
+
+export interface StockCountLine {
+  productId: string;
+  name: string;
+  unit: string;
+  systemQty: number;
+  countedQty: number;
+  delta: number;
+}
+
+export interface StockCountSummary {
+  id: string;
+  createdAt: string;
+  createdByName: string;
+  changed: number;
+  shrink: number;
+  grow: number;
+  lines: StockCountLine[];
 }
 
 export const productsService = {
@@ -279,6 +299,11 @@ export const productsService = {
     lines: { productId: string; name: string; unit: string; systemQty: number; countedQty: number; delta: number }[];
   }> {
     const res = await api.post('/products/stock-count', { lines });
+    return res.data;
+  },
+
+  async listStockCounts(limit = 30): Promise<StockCountSummary[]> {
+    const res = await api.get('/products/stock-counts', { params: { limit } });
     return res.data;
   },
 
