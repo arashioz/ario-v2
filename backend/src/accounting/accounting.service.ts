@@ -364,7 +364,7 @@ export class AccountingService {
     }
 
     const prices = new Map(
-      (await this.productModel.find().select('sellPrice priceRetail priceSupermarket priceWholesale priceCostBasisPerKg stockAdjust openingStock').lean()).map((p: any) => [String(p._id), p]),
+      (await this.productModel.find().select('stock sellPrice priceRetail priceSupermarket priceWholesale priceCostBasisPerKg stockAdjust openingStock').lean()).map((p: any) => [String(p._id), p]),
     );
     const tierPrice = (p: any, tier: PriceTier) => {
       const v = tier === 'wholesale' ? p?.priceWholesale : tier === 'supermarket' ? p?.priceSupermarket : p?.priceRetail;
@@ -402,9 +402,11 @@ export class AccountingService {
         // stock units, on top of the invoice-derived lots. Fold them in so a stocktake shows up
         // in on-hand tonnage/quantity here too, matching the rebuild formula
         // (purchases − sales + count adjustment + opening).
+        // The units shown here are the product's stock counter, the same number the POS shows.
+        // FIFO lots only price that stock. Counts and opening stock are already in the counter.
         const countedUnits = (p?.stockAdjust || 0) + (p?.openingStock || 0);
-        const onHandKg = r.fifoRemainingKg + countedUnits * wpu;
-        const onHandUnits = wpu > 0 ? onHandKg / wpu : Math.max(0, expectedUnits + countedUnits);
+        const onHandUnits = r.exists ? Math.round((Number(p?.stock) || 0) * 1000) / 1000 : 0;
+        const onHandKg = wpu > 0 ? onHandUnits * wpu : r.fifoRemainingKg + countedUnits * wpu;
         return {
           ...r,
           expectedUnits: r1(expectedUnits),
