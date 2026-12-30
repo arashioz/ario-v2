@@ -8,6 +8,8 @@ import {
 import { X, Check, MapPin, Navigation, Layers, Loader2 } from 'lucide-react';
 import L from 'leaflet';
 import { createMap, setMapStyle, locationPin, getCurrentPosition, geoErrorMessage } from '../../lib/map';
+import { isSecureContext, queryPermission } from '../../services/permissions';
+import { LOCATION_MESSAGES } from '../../services/location/locationTypes';
 import type { MapStyle } from '../../lib/map';
 
 interface CustomerLocationPickerModalProps {
@@ -38,6 +40,25 @@ export const CustomerLocationPickerModal: React.FC<CustomerLocationPickerModalPr
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const styleRef = useRef<MapStyle>('street');
   const [mapStyle, setMapStyleState] = React.useState<MapStyle>('street');
+
+  const handleGetCurrentLocation = React.useCallback(async () => {
+    setGeoError(null);
+    if (!isSecureContext()) {
+      setGeoError(LOCATION_MESSAGES['insecure-context']);
+      return;
+    }
+    setLocating(true);
+    try {
+      const { lat, lng } = await getCurrentPosition();
+      setSelectedCoords({ lat, lng });
+      mapInstanceRef.current?.setView([lat, lng], 17);
+      markerRef.current?.setLatLng([lat, lng]);
+    } catch (err) {
+      setGeoError(geoErrorMessage(err));
+    } finally {
+      setLocating(false);
+    }
+  }, []);
 
   const toggleStyle = () => {
     const next: MapStyle = styleRef.current === 'street' ? 'satellite' : 'street';
@@ -95,14 +116,11 @@ export const CustomerLocationPickerModal: React.FC<CustomerLocationPickerModalPr
 
         markerRef.current = marker;
         mapInstanceRef.current = map;
-        // Only jump if the user already allowed location. A request on open is rejected by the browser.
-        if (autoLocate && window.isSecureContext && navigator.permissions) {
-          navigator.permissions
-            .query({ name: 'geolocation' })
-            .then((p) => {
-              if (p.state === 'granted') handleGetCurrentLocation();
-            })
-            .catch(() => undefined);
+        if (autoLocate && isSecureContext()) {
+          void (async () => {
+            const state = await queryPermission('geolocation');
+            if (state !== 'denied') void handleGetCurrentLocation();
+          })();
         }
       }
     };
@@ -112,22 +130,7 @@ export const CustomerLocationPickerModal: React.FC<CustomerLocationPickerModalPr
       clearTimeout(timer);
     };
     // autoLocate is read once per open; re-running on its change would rebuild the map.
-  }, [isOpen, initialLat, initialLng]);
-
-  const handleGetCurrentLocation = async () => {
-    setGeoError(null);
-    setLocating(true);
-    try {
-      const { lat, lng } = await getCurrentPosition();
-      setSelectedCoords({ lat, lng });
-      mapInstanceRef.current?.setView([lat, lng], 17);
-      markerRef.current?.setLatLng([lat, lng]);
-    } catch (err) {
-      setGeoError(geoErrorMessage(err));
-    } finally {
-      setLocating(false);
-    }
-  };
+  }, [isOpen, initialLat, initialLng, autoLocate, handleGetCurrentLocation]);
 
   const handleConfirm = () => {
     onSelectLocation(selectedCoords.lat, selectedCoords.lng);

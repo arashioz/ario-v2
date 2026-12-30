@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { IonModal, IonHeader, IonToolbar, IonContent } from '@ionic/react';
 import { X, UserPlus, Phone, MapPin, CheckCircle2, Loader2, AlertCircle, RefreshCw, Navigation } from 'lucide-react';
-import { getCurrentPosition, geoErrorMessage } from '../../lib/map';
 import { customersService } from '../../services/customers.service';
 import type { Customer } from '../../services/customers.service';
 import { useNotification } from '../../context/NotificationContext';
@@ -9,6 +8,8 @@ import { LoadingOverlay } from '../LoadingOverlay';
 import { CustomerLocationPickerModal } from '../map/CustomerLocationPickerModal';
 import { CustomerLocationMap } from '../map/CustomerLocationMap';
 import { MoneyTextInput } from '../ui/AmountInput';
+import { useRegistrationLocation } from '../../hooks/useRegistrationLocation';
+import { isSecureContext } from '../../services/permissions';
 
 interface NewCustomerModalProps {
   isOpen: boolean;
@@ -23,6 +24,8 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
 }) => {
   const { showNotification } = useNotification();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const reg = useRegistrationLocation();
+  const geoTimer = useRef<number | null>(null);
 
   const [name, setName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -30,42 +33,12 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
   const [address, setAddress] = useState('');
   const [initialDebt, setInitialDebt] = useState<string>('');
   const [creditLimit, setCreditLimit] = useState<string>('');
-
-  // Map Coordinates
-  const [latitude, setLatitude] = useState<number | undefined>(undefined);
-  const [longitude, setLongitude] = useState<number | undefined>(undefined);
   const [isMapPickerOpen, setIsMapPickerOpen] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const [geoError, setGeoError] = useState<string | null>(null);
-  const [geoHint, setGeoHint] = useState('');
-  const [pinFromAddress, setPinFromAddress] = useState(false);
-  const geoTimer = useRef<number | null>(null);
-  const skipGeo = useRef(false);
-
-  const requestLocation = async () => {
-    setGeoError(null);
-    setLocating(true);
-    try {
-      const { lat, lng } = await getCurrentPosition();
-      setLatitude(lat);
-      setLongitude(lng);
-      setPinFromAddress(false);
-      skipGeo.current = true;
-    } catch (err) {
-      setGeoError(geoErrorMessage(err));
-    } finally {
-      setLocating(false);
-    }
-  };
 
   useEffect(() => {
-    if (!isOpen) return;
-    return () => {
-      setLatitude(undefined);
-      setLongitude(undefined);
-      setGeoError(null);
-      setLocating(false);
-    };
+    if (!isOpen) reg.reset();
+    // reg.reset is stable; only re-run when the modal closes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   const resetForm = () => {
@@ -75,42 +48,30 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
     setAddress('');
     setInitialDebt('');
     setCreditLimit('');
-    setLatitude(undefined);
-    setLongitude(undefined);
-    setGeoError(null);
-    setGeoHint('');
-    setPinFromAddress(false);
+    reg.reset();
   };
 
   useEffect(() => {
     if (!isOpen) return;
     const text = address.trim();
     const hasCity = /تهران|کرج|اصفهان|مشهد|شیراز|تبریز|اهواز|قم|رشت|کرمان|ایران|شهر|محله/.test(text);
-    if (skipGeo.current) {
-      skipGeo.current = false;
-      return;
-    }
     if (text.length < 8 || !hasCity) return;
     if (geoTimer.current) window.clearTimeout(geoTimer.current);
     geoTimer.current = window.setTimeout(() => {
-      setGeoHint('در حال پیدا کردن آدرس روی نقشه…');
+      reg.setGeoHintMessage('در حال پیدا کردن آدرس روی نقشه…');
       customersService
         .geocode(text)
         .then((point) => {
-          setLatitude(point.lat);
-          setLongitude(point.lng);
-          setPinFromAddress(true);
-          setGeoHint(`موقعیت از روی آدرس مشخص شد`);
-          setGeoError(null);
+          reg.setFromAddress(point.lat, point.lng);
         })
         .catch(() => {
-          setGeoHint('آدرس روی نقشه پیدا نشد. شهر را کامل بنویسید یا پین را دستی بگذارید.');
+          reg.setGeoHintMessage('آدرس روی نقشه پیدا نشد. شهر را کامل بنویسید یا پین را دستی بگذارید.');
         });
     }, 700);
     return () => {
       if (geoTimer.current) window.clearTimeout(geoTimer.current);
     };
-  }, [address, isOpen]);
+  }, [address, isOpen, reg]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,8 +101,8 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
         phoneNumber: phoneNumber.trim(),
         customerType,
         address: address.trim() || undefined,
-        latitude,
-        longitude,
+        latitude: reg.latitude,
+        longitude: reg.longitude,
         initialDebt: initialDebt ? Number(initialDebt) : 0,
         creditLimit: creditLimit ? Number(creditLimit) : 0,
       });
@@ -167,9 +128,16 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
     }
   };
 
+  const mapLabel = reg.hasCoords ? 'تنظیم نقشه' : 'نقشه';
+
   return (
     <>
-      <IonModal isOpen={isOpen} onDidDismiss={onClose} className="customer-modal">
+      <IonModal
+        isOpen={isOpen}
+        onDidDismiss={onClose}
+        onDidPresent={() => reg.prepareOnOpen()}
+        className="customer-modal"
+      >
         <IonHeader className="ion-no-border">
           <IonToolbar className="bg-white/95 backdrop-blur-md px-3 border-b border-sky-100">
             <div className="flex items-center justify-between">
@@ -193,7 +161,6 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
           <LoadingOverlay isOpen={isSubmitting} message="در حال ثبت پرونده مشتری..." />
 
           <form onSubmit={handleSubmit} className="p-3 space-y-3 max-w-md mx-auto pb-6">
-            {/* Customer Type Selector */}
             <div className="space-y-1.5 text-right">
               <label className="text-xs font-medium text-slate-700 block">
                 نوع مشتری و طرف حساب <span className="text-rose-500">*</span>
@@ -224,7 +191,6 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
               </div>
             </div>
 
-            {/* Customer Name */}
             <div className="space-y-1 text-right">
               <label className="text-xs font-medium text-slate-700 block">
                 نام مشتری یا عنوان فروشگاه <span className="text-rose-500">*</span>
@@ -238,7 +204,6 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
               />
             </div>
 
-            {/* Phone Numbers */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1 text-right">
                 <label className="text-xs font-medium text-slate-700 flex items-center gap-1">
@@ -254,10 +219,8 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
                   className="w-full px-3.5 py-2.5 text-xs rounded-2xl bg-white border border-sky-100 focus:border-sky-400 focus:ring-2 focus:ring-sky-100 outline-none transition text-slate-800 font-mono text-left"
                 />
               </div>
-
             </div>
 
-            {/* Address & Map Picker */}
             <div className="space-y-2 text-right">
               <div className="space-y-2">
                 <label className="text-xs font-medium text-slate-700 flex items-center gap-1">
@@ -268,8 +231,8 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
                 <div className="grid grid-cols-2 gap-2 w-full">
                   <button
                     type="button"
-                    onClick={requestLocation}
-                    disabled={locating}
+                    onClick={() => void reg.requestLocation()}
+                    disabled={reg.locating}
                     className="inline-flex items-center justify-center gap-1.5 text-sm font-bold text-white bg-sky-600 px-3 py-3 rounded-2xl active:scale-95 disabled:opacity-50"
                   >
                     <Navigation className="w-5 h-5" />
@@ -281,48 +244,61 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
                     className="inline-flex items-center justify-center gap-1.5 text-sm font-bold text-sky-800 bg-white px-3 py-3 rounded-2xl border border-sky-300 active:scale-95"
                   >
                     <MapPin className="w-5 h-5" />
-                    <span>{latitude != null ? 'تنظیم نقشه' : 'نقشه'}</span>
+                    <span>{mapLabel}</span>
                   </button>
                 </div>
-                {!window.isSecureContext && (
-                  <p className="text-[10px] text-amber-700 leading-5">مرورگر روی http معمولاً GPS نمی‌دهد. اگر پنجره اجازه نیامد، سایت را با https باز کنید یا پین را دستی روی نقشه بگذارید.</p>
+                {!isSecureContext() && (
+                  <p className="text-[10px] text-amber-700 leading-5">
+                    مرورگر روی http معمولاً GPS نمی‌دهد. سایت را با https باز کنید (در سرور
+                    ENABLE_HTTPS=true) یا پین را دستی روی نقشه بگذارید.
+                  </p>
                 )}
               </div>
 
-              {locating ? (
-                <div className="p-2.5 rounded-xl bg-sky-50 border border-sky-200/80 flex items-center gap-1.5 text-[11px] text-sky-700">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>در حال دریافت لوکیشن فعلی دستگاه…</span>
-                </div>
-              ) : latitude != null && longitude != null ? (
-                <div className="rounded-2xl overflow-hidden border border-emerald-200/80">
-                  <div className="px-2.5 py-1.5 bg-emerald-50 flex items-center justify-between text-[11px] text-emerald-800">
+              <div className="rounded-2xl overflow-hidden border border-sky-200/80">
+                <div
+                  className={`px-2.5 py-1.5 flex items-center justify-between text-[11px] ${
+                    reg.hasCoords ? 'bg-emerald-50 text-emerald-800' : 'bg-sky-50 text-sky-800'
+                  }`}
+                >
+                  {reg.locating ? (
+                    <span className="flex items-center gap-1 font-medium">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      در حال دریافت لوکیشن فعلی دستگاه…
+                    </span>
+                  ) : reg.hasCoords ? (
                     <span className="flex items-center gap-1 font-medium">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      {pinFromAddress ? 'پین از روی آدرس گذاشته شد' : 'موقعیت فعلی گرفته شد'}
+                      {reg.pinFromAddress ? 'پین از روی آدرس گذاشته شد' : 'موقعیت ثبت شد'}
                     </span>
+                  ) : (
+                    <span>پیش‌نمایش نقشه — برای ثبت موقعیت GPS را بدهید یا پین را تنظیم کنید</span>
+                  )}
+                  {reg.hasCoords && reg.latitude != null && reg.longitude != null && (
                     <span className="font-mono text-[10px] text-slate-500" dir="ltr">
-                      {latitude.toFixed(5)}, {longitude.toFixed(5)}
+                      {reg.latitude.toFixed(5)}, {reg.longitude.toFixed(5)}
                     </span>
-                  </div>
-                  <CustomerLocationMap lat={latitude} lng={longitude} className="h-36" />
+                  )}
                 </div>
-              ) : geoError ? (
+                <CustomerLocationMap lat={reg.previewLat} lng={reg.previewLng} className="h-36" />
+              </div>
+
+              {reg.geoError && (
                 <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-2 text-[11px] text-rose-700">
                   <span className="flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{geoError}</span>
+                    <span>{reg.geoError}</span>
                   </span>
                   <button
                     type="button"
-                    onClick={requestLocation}
+                    onClick={() => void reg.requestLocation()}
                     className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-rose-200 font-medium active:scale-95"
                   >
                     <RefreshCw className="w-3 h-3" />
                     تلاش مجدد
                   </button>
                 </div>
-              ) : null}
+              )}
 
               <textarea
                 rows={2}
@@ -331,10 +307,9 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
                 placeholder="شهر، محله، خیابان، پلاک. مثلاً تهران، یافت‌آباد، خیابان قند"
                 className="w-full px-3.5 py-2 text-xs rounded-2xl bg-white border border-sky-100 focus:border-sky-400 focus:ring-2 focus:ring-sky-100 outline-none transition text-slate-800 resize-none"
               />
-              {geoHint && <p className="text-[11px] text-slate-500">{geoHint}</p>}
+              {reg.geoHint && <p className="text-[11px] text-slate-500">{reg.geoHint}</p>}
             </div>
 
-            {/* Financial Details */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1 text-right">
                 <label className="text-xs font-medium text-slate-700">مانده اولیه (بدهی از قبل)</label>
@@ -363,7 +338,6 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
               </div>
             </div>
 
-            {/* Submit Button */}
             <div className="pt-2">
               <button
                 type="submit"
@@ -378,20 +352,14 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
         </IonContent>
       </IonModal>
 
-      {/* Customer Location Picker Map Modal */}
       <CustomerLocationPickerModal
         isOpen={isMapPickerOpen}
-        initialLat={latitude || 35.6892}
-        initialLng={longitude || 51.3890}
+        initialLat={reg.latitude ?? reg.previewLat}
+        initialLng={reg.longitude ?? reg.previewLng}
         customerName={name || 'مشتری جدید'}
-        autoLocate={latitude == null}
+        autoLocate={!reg.hasCoords}
         onClose={() => setIsMapPickerOpen(false)}
-        onSelectLocation={(lat, lng) => {
-          skipGeo.current = true;
-          setLatitude(lat);
-          setLongitude(lng);
-          setPinFromAddress(false);
-        }}
+        onSelectLocation={(lat, lng) => reg.setFromMap(lat, lng)}
       />
     </>
   );

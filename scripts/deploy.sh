@@ -11,7 +11,33 @@ cd "$(dirname "$0")/.."
 # `|| true` so a missing key returns empty instead of aborting the script under `set -e`.
 env_get() { grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//' || true; }
 port="$(env_get HTTP_PORT)"; port="${port:-80}"
+https_port="$(env_get HTTPS_PORT)"; https_port="${https_port:-443}"
+enable_https="$(env_get ENABLE_HTTPS)"
 old_dir="$(env_get OLD_APP_DIR)"
+
+if [ "$enable_https" = "true" ]; then
+  if [ ! -f nginx/certs/selfsigned/fullchain.pem ]; then
+    echo "Generating self-signed TLS (needed for GPS in the browser)..."
+    server_ip="$(curl -fsS --max-time 2 https://api.ipify.org 2>/dev/null || true)"
+    ./scripts/generate-selfsigned-ssl.sh "$server_ip"
+  fi
+  if grep -q '^NGINX_CONF=' .env; then
+    sed 's|^NGINX_CONF=.*|NGINX_CONF=./nginx/ariov2-https-selfsigned.conf|' .env > .env.tmp && mv .env.tmp .env
+  else
+    echo "NGINX_CONF=./nginx/ariov2-https-selfsigned.conf" >> .env
+  fi
+  export NGINX_CONF=./nginx/ariov2-https-selfsigned.conf
+  if grep -q '^PUBLIC_APP_URL=' .env && [ -z "$(env_get PUBLIC_APP_URL)" ]; then
+    sed "s|^PUBLIC_APP_URL=.*|PUBLIC_APP_URL=https://127.0.0.1:$https_port|" .env > .env.tmp && mv .env.tmp .env
+  fi
+else
+  if grep -q '^NGINX_CONF=' .env; then
+    sed 's|^NGINX_CONF=.*|NGINX_CONF=./nginx/default.conf|' .env > .env.tmp && mv .env.tmp .env
+  else
+    echo "NGINX_CONF=./nginx/default.conf" >> .env
+  fi
+  export NGINX_CONF=./nginx/default.conf
+fi
 
 if [ -n "$old_dir" ] && [ -f "$old_dir/docker-compose.yml" ]; then
   echo "Stopping the previous app in $old_dir (its volumes are kept)..."
@@ -32,6 +58,14 @@ others="$(docker ps --filter "publish=$port" --format '{{.Names}}' | grep -vx ar
 if [ -n "$others" ]; then
   echo "Port $port is used by other containers ($others). Set a free HTTP_PORT in .env." >&2
   exit 1
+fi
+
+if [ "$enable_https" = "true" ]; then
+  https_holders="$(docker ps --filter "publish=$https_port" --format '{{.Names}}' | grep -vx ariov2_nginx || true)"
+  if [ -n "$https_holders" ]; then
+    echo "Port $https_port is used by other containers ($https_holders). Set a free HTTPS_PORT in .env." >&2
+    exit 1
+  fi
 fi
 
 # The app reaches MongoDB on the compose network. The host port is only for a shell on the server,
@@ -60,20 +94,30 @@ if [ -n "$mongo_holders" ]; then
 fi
 export MONGO_PORT="$mongo_port"
 
-docker compose build
-docker compose up -d --wait mongodb
-docker compose up -d nginx
+docker compose up -d --build --wait
 
-echo -n "Waiting for the app on port $port"
+api_probe() {
+  if [ "$enable_https" = "true" ]; then
+    curl -fsSk "https://127.0.0.1:$https_port/api" >/dev/null 2>&1
+  else
+    curl -fsS "http://127.0.0.1:$port/api" >/dev/null 2>&1
+  fi
+}
+
+echo -n "Waiting for the app behind nginx"
 for _ in $(seq 1 60); do
-  if curl -fsS "http://127.0.0.1:$port/api" >/dev/null 2>&1; then echo " ok"; break; fi
+  if api_probe; then echo " ok"; break; fi
   echo -n "."; sleep 2
 done
-curl -fsS "http://127.0.0.1:$port/api" >/dev/null 2>&1 || { echo; docker compose logs --tail 50 app; exit 1; }
+api_probe || { echo; docker compose logs --tail 50 nginx app; exit 1; }
 
 echo "Assigning missing SKUs and barcodes..."
 docker compose exec -T app node scripts/assign-skus.js
 docker compose exec -T app node scripts/assign-barcodes.js
 
 if [ "${1:-}" = "--seed" ]; then ./scripts/seed.sh "${2:-backend/src/static/fullBackup.json}"; fi
-echo "App is running at http://<server-ip> (port $port)"
+if [ "$enable_https" = "true" ]; then
+  echo "App is running at https://<server-ip> (port $https_port) — accept the self-signed cert once so GPS works."
+else
+  echo "App is running at http://<server-ip> (port $port) — GPS needs ENABLE_HTTPS=true; see .env.example"
+fi

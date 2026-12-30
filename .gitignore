@@ -37,6 +37,10 @@ backups/
 backend/uploads/*
 !backend/uploads/.gitkeep
 
+# TLS material (generate on server with scripts/generate-selfsigned-ssl.sh)
+nginx/certs/**/*
+!nginx/certs/.gitkeep
+
 # macOS & OS metadata
 .DS_Store
 **/.DS_Store
